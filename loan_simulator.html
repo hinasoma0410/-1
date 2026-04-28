@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>住宅ローンシミュレーター</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+    background: linear-gradient(135deg, #f0f4f8 0%, #d9e4f0 100%);
+    margin: 0;
+    padding: 20px;
+    color: #2c3e50;
+    min-height: 100vh;
+  }
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.08);
+    overflow: hidden;
+  }
+  header {
+    background: linear-gradient(135deg, #2c5282 0%, #4299e1 100%);
+    color: white;
+    padding: 28px 32px;
+  }
+  header h1 { margin: 0 0 6px 0; font-size: 26px; }
+  header p { margin: 0; opacity: 0.9; font-size: 14px; }
+
+  .tabs {
+    display: flex;
+    border-bottom: 2px solid #e2e8f0;
+    background: #f8fafc;
+    overflow-x: auto;
+  }
+  .tab {
+    padding: 14px 22px;
+    cursor: pointer;
+    font-weight: 600;
+    color: #64748b;
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+    white-space: nowrap;
+    font-size: 14px;
+  }
+  .tab:hover { color: #2c5282; background: #f1f5f9; }
+  .tab.active {
+    color: #2c5282;
+    border-bottom-color: #4299e1;
+    background: #fff;
+  }
+
+  .panel { display: none; padding: 28px 32px; }
+  .panel.active { display: block; }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .field { display: flex; flex-direction: column; }
+  .field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 6px;
+  }
+  .field input, .field select {
+    padding: 10px 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 15px;
+    transition: border-color 0.2s;
+    background: #fff;
+  }
+  .field input:focus, .field select:focus {
+    outline: none;
+    border-color: #4299e1;
+    box-shadow: 0 0 0 3px rgba(66,153,225,0.15);
+  }
+  .field .unit {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+
+  button.primary {
+    background: linear-gradient(135deg, #2c5282 0%, #4299e1 100%);
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  button.primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(66,153,225,0.3); }
+  button.primary:active { transform: translateY(0); }
+  button.secondary {
+    background: #fff;
+    color: #2c5282;
+    border: 1.5px solid #4299e1;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.secondary:hover { background: #ebf5ff; }
+
+  .results {
+    margin-top: 24px;
+    padding: 24px;
+    background: linear-gradient(135deg, #ebf5ff 0%, #f0f9ff 100%);
+    border-radius: 12px;
+    border-left: 4px solid #4299e1;
+  }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+  }
+  .summary-card {
+    background: white;
+    padding: 16px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+  .summary-card .label { font-size: 12px; color: #64748b; margin-bottom: 6px; }
+  .summary-card .value { font-size: 22px; font-weight: 700; color: #1e3a5f; }
+  .summary-card .sub { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+
+  .chart-container { margin-top: 24px; padding: 20px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+  .chart-wrap { position: relative; height: 320px; }
+
+  .table-wrap {
+    margin-top: 24px;
+    max-height: 480px;
+    overflow-y: auto;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead { position: sticky; top: 0; background: #2c5282; color: white; z-index: 1; }
+  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid #e2e8f0; }
+  th:first-child, td:first-child { text-align: center; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  tbody tr:hover { background: #ebf5ff; }
+  .year-row { background: #fffbeb !important; font-weight: 600; }
+
+  .info-box {
+    background: #fef3c7;
+    border-left: 4px solid #f59e0b;
+    padding: 12px 16px;
+    border-radius: 6px;
+    margin: 16px 0;
+    font-size: 13px;
+    color: #78350f;
+  }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 20px;
+  }
+  .compare-card {
+    background: #fff;
+    padding: 18px;
+    border-radius: 10px;
+    border: 2px solid #e2e8f0;
+  }
+  .compare-card h3 { margin: 0 0 12px 0; color: #2c5282; font-size: 16px; }
+  .compare-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #f1f5f9; font-size: 14px; }
+  .compare-row .lbl { color: #64748b; }
+  .compare-row .val { font-weight: 600; }
+  .winner { border-color: #10b981; background: #f0fdf4; }
+  .winner h3::after { content: " ✓ お得"; color: #10b981; font-size: 12px; }
+
+  .rate-segments { margin-top: 16px; }
+  .rate-segment {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr auto;
+    gap: 10px;
+    align-items: end;
+    padding: 12px;
+    background: #f8fafc;
+    border-radius: 8px;
+    margin-bottom: 8px;
+  }
+  .rate-segment .seg-num { font-weight: 700; color: #4299e1; padding: 0 6px; align-self: center; }
+  .btn-remove { background: #fee; color: #c33; border: 1px solid #fcc; border-radius: 6px; padding: 6px 10px; cursor: pointer; align-self: center; height: fit-content; }
+
+  @media (max-width: 700px) {
+    .compare-grid { grid-template-columns: 1fr; }
+    header h1 { font-size: 20px; }
+    .panel { padding: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>住宅ローンシミュレーター</h1>
+    <p>毎月の返済額・償還表・繰上返済・返済方式の比較に対応</p>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="basic">基本シミュレーション</div>
+    <div class="tab" data-tab="compare">返済方式の比較</div>
+    <div class="tab" data-tab="prepay">繰上返済</div>
+    <div class="tab" data-tab="variable">金利変動シミュレーション</div>
+  </div>
+
+  <!-- ===== 基本シミュレーション ===== -->
+  <div class="panel active" id="panel-basic">
+    <div class="form-grid">
+      <div class="field">
+        <label>借入金額</label>
+        <input type="number" id="b-principal" value="35000000" min="0" step="100000">
+        <span class="unit">円</span>
+      </div>
+      <div class="field">
+        <label>年利</label>
+        <input type="number" id="b-rate" value="1.2" min="0" step="0.01">
+        <span class="unit">%</span>
+      </div>
+      <div class="field">
+        <label>返済期間</label>
+        <input type="number" id="b-years" value="35" min="1" max="50" step="1">
+        <span class="unit">年</span>
+      </div>
+      <div class="field">
+        <label>返済方式</label>
+        <select id="b-method">
+          <option value="equal_payment">元利均等返済</option>
+          <option value="equal_principal">元金均等返済</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>ボーナス返済 (年2回)</label>
+        <input type="number" id="b-bonus" value="0" min="0" step="10000">
+        <span class="unit">円/回</span>
+      </div>
+    </div>
+    <button class="primary" onclick="runBasic()">シミュレーション実行</button>
+
+    <div id="basic-results" style="display:none">
+      <div class="results">
+        <div class="summary-grid" id="basic-summary"></div>
+      </div>
+      <div class="chart-container">
+        <div class="chart-wrap"><canvas id="basic-chart"></canvas></div>
+      </div>
+      <div style="margin-top:20px; display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;color:#2c5282;">返済予定表（償還表）</h3>
+        <div>
+          <button class="secondary" onclick="toggleView('year')">年単位</button>
+          <button class="secondary" onclick="toggleView('month')">月単位</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="basic-table"></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 返済方式の比較 ===== -->
+  <div class="panel" id="panel-compare">
+    <div class="form-grid">
+      <div class="field">
+        <label>借入金額</label>
+        <input type="number" id="c-principal" value="35000000" min="0" step="100000">
+      </div>
+      <div class="field">
+        <label>年利</label>
+        <input type="number" id="c-rate" value="1.2" min="0" step="0.01">
+      </div>
+      <div class="field">
+        <label>返済期間 (年)</label>
+        <input type="number" id="c-years" value="35" min="1" max="50">
+      </div>
+    </div>
+    <button class="primary" onclick="runCompare()">比較する</button>
+    <div id="compare-results" style="display:none">
+      <div class="compare-grid" id="compare-cards"></div>
+      <div class="chart-container">
+        <h3 style="margin-top:0;color:#2c5282;">毎月の返済額の推移</h3>
+        <div class="chart-wrap"><canvas id="compare-chart"></canvas></div>
+      </div>
+      <div class="info-box" id="compare-info"></div>
+    </div>
+  </div>
+
+  <!-- ===== 繰上返済 ===== -->
+  <div class="panel" id="panel-prepay">
+    <div class="form-grid">
+      <div class="field">
+        <label>借入金額</label>
+        <input type="number" id="p-principal" value="35000000" min="0" step="100000">
+      </div>
+      <div class="field">
+        <label>年利</label>
+        <input type="number" id="p-rate" value="1.2" min="0" step="0.01">
+      </div>
+      <div class="field">
+        <label>返済期間 (年)</label>
+        <input type="number" id="p-years" value="35" min="1" max="50">
+      </div>
+      <div class="field">
+        <label>返済方式</label>
+        <select id="p-method">
+          <option value="equal_payment">元利均等返済</option>
+          <option value="equal_principal">元金均等返済</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>繰上返済額</label>
+        <input type="number" id="p-amount" value="3000000" min="0" step="100000">
+        <span class="unit">円</span>
+      </div>
+      <div class="field">
+        <label>繰上返済を行う時期</label>
+        <input type="number" id="p-month" value="60" min="1">
+        <span class="unit">回目の返済後（月）</span>
+      </div>
+      <div class="field">
+        <label>繰上返済タイプ</label>
+        <select id="p-type">
+          <option value="period">期間短縮型</option>
+          <option value="amount">返済額軽減型</option>
+        </select>
+      </div>
+    </div>
+    <button class="primary" onclick="runPrepay()">繰上返済の効果を計算</button>
+    <div id="prepay-results" style="display:none">
+      <div class="compare-grid" id="prepay-cards"></div>
+      <div class="info-box" id="prepay-info"></div>
+      <div class="chart-container">
+        <h3 style="margin-top:0;color:#2c5282;">残高推移の比較</h3>
+        <div class="chart-wrap"><canvas id="prepay-chart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 金利変動シミュレーション ===== -->
+  <div class="panel" id="panel-variable">
+    <div class="form-grid">
+      <div class="field">
+        <label>借入金額</label>
+        <input type="number" id="v-principal" value="35000000" min="0" step="100000">
+      </div>
+      <div class="field">
+        <label>返済期間 (年)</label>
+        <input type="number" id="v-years" value="35" min="1" max="50">
+      </div>
+      <div class="field">
+        <label>返済方式</label>
+        <select id="v-method">
+          <option value="equal_payment">元利均等返済</option>
+          <option value="equal_principal">元金均等返済</option>
+        </select>
+      </div>
+    </div>
+    <h4 style="color:#2c5282;margin-bottom:8px;">金利の区間設定</h4>
+    <p style="font-size:13px;color:#64748b;margin-top:0;">期間ごとに異なる金利を設定できます（例：当初10年間は固定金利、それ以降は変動金利）</p>
+    <div class="rate-segments" id="rate-segments"></div>
+    <button class="secondary" onclick="addSegment()">+ 区間を追加</button>
+    <br><br>
+    <button class="primary" onclick="runVariable()">シミュレーション実行</button>
+    <div id="variable-results" style="display:none">
+      <div class="results">
+        <div class="summary-grid" id="variable-summary"></div>
+      </div>
+      <div class="chart-container">
+        <h3 style="margin-top:0;color:#2c5282;">毎月の返済額の推移</h3>
+        <div class="chart-wrap"><canvas id="variable-chart"></canvas></div>
+      </div>
+      <div class="table-wrap">
+        <table id="variable-table"></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== 共通ユーティリティ ==========
+const fmt = (n) => Math.round(n).toLocaleString('ja-JP');
+const fmtMan = (n) => (n/10000).toLocaleString('ja-JP', {maximumFractionDigits:0}) + '万円';
+
+// タブ切替
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('panel-' + tab.dataset.tab).classList.add('active');
+  });
+});
+
+// ========== ローン計算ロジック ==========
+// 元利均等：毎月の返済額が一定
+// PMT = P * r / (1 - (1+r)^-n)
+function calcEqualPayment(principal, annualRate, months) {
+  const r = annualRate / 100 / 12;
+  if (r === 0) return principal / months;
+  return principal * r / (1 - Math.pow(1 + r, -months));
+}
+
+// 償還表生成（単一金利）
+function buildSchedule(principal, annualRate, months, method) {
+  const r = annualRate / 100 / 12;
+  let balance = principal;
+  const schedule = [];
+  let monthlyPayment = method === 'equal_payment' ? calcEqualPayment(principal, annualRate, months) : 0;
+  const fixedPrincipal = principal / months; // 元金均等の毎月元金
+
+  for (let i = 1; i <= months; i++) {
+    const interest = balance * r;
+    let principalPay, payment;
+    if (method === 'equal_payment') {
+      principalPay = monthlyPayment - interest;
+      payment = monthlyPayment;
+      if (i === months) { // 端数調整
+        principalPay = balance;
+        payment = principalPay + interest;
+      }
+    } else {
+      principalPay = fixedPrincipal;
+      if (i === months) principalPay = balance;
+      payment = principalPay + interest;
+    }
+    balance -= principalPay;
+    if (balance < 0.01) balance = 0;
+    schedule.push({month:i, payment, principal:principalPay, interest, balance});
+  }
+  return schedule;
+}
+
+// 区間別金利の償還表（元利均等は区間切替時に再計算）
+function buildScheduleSegments(principal, segments, totalMonths, method) {
+  // segments: [{months: int, rate: number}, ...]
+  let balance = principal;
+  const schedule = [];
+  let curMonth = 0;
+  const fixedPrincipal = principal / totalMonths;
+
+  for (const seg of segments) {
+    const r = seg.rate / 100 / 12;
+    const remainingMonths = totalMonths - curMonth;
+    let monthlyPayment = 0;
+    if (method === 'equal_payment') {
+      monthlyPayment = (r === 0) ? balance / remainingMonths
+        : balance * r / (1 - Math.pow(1 + r, -remainingMonths));
+    }
+    const segMonths = Math.min(seg.months, totalMonths - curMonth);
+    for (let i = 0; i < segMonths; i++) {
+      curMonth++;
+      const interest = balance * r;
+      let principalPay, payment;
+      if (method === 'equal_payment') {
+        principalPay = monthlyPayment - interest;
+        payment = monthlyPayment;
+      } else {
+        principalPay = fixedPrincipal;
+        payment = principalPay + interest;
+      }
+      if (curMonth === totalMonths) {
+        principalPay = balance;
+        payment = principalPay + interest;
+      }
+      balance -= principalPay;
+      if (balance < 0.01) balance = 0;
+      schedule.push({month:curMonth, payment, principal:principalPay, interest, balance, rate:seg.rate});
+      if (balance === 0) return schedule;
+    }
+    if (curMonth >= totalMonths) break;
+  }
+  return schedule;
+}
+
+// 繰上返済を考慮した償還表
+function buildScheduleWithPrepay(principal, annualRate, months, method, prepayMonth, prepayAmount, prepayType) {
+  const r = annualRate / 100 / 12;
+  let balance = principal;
+  const schedule = [];
+  let monthlyPayment = method === 'equal_payment' ? calcEqualPayment(principal, annualRate, months) : 0;
+  let fixedPrincipal = principal / months;
+  let totalMonthsLeft = months;
+
+  for (let i = 1; balance > 0.01 && i <= months + 1; i++) {
+    const interest = balance * r;
+    let principalPay, payment;
+    if (method === 'equal_payment') {
+      principalPay = Math.min(monthlyPayment - interest, balance);
+      payment = principalPay + interest;
+    } else {
+      principalPay = Math.min(fixedPrincipal, balance);
+      payment = principalPay + interest;
+    }
+    balance -= principalPay;
+    if (balance < 0.01) balance = 0;
+    schedule.push({month:i, payment, principal:principalPay, interest, balance, prepay:0});
+
+    // 繰上返済を実行
+    if (i === prepayMonth && balance > 0) {
+      const actualPrepay = Math.min(prepayAmount, balance);
+      balance -= actualPrepay;
+      schedule[schedule.length-1].prepay = actualPrepay;
+      schedule[schedule.length-1].balance = balance;
+      const monthsLeft = months - i;
+      if (prepayType === 'amount' && balance > 0) {
+        // 返済額軽減型：残期間そのまま、月額再計算
+        if (method === 'equal_payment') {
+          monthlyPayment = (r === 0) ? balance / monthsLeft : balance * r / (1 - Math.pow(1 + r, -monthsLeft));
+        } else {
+          fixedPrincipal = balance / monthsLeft;
+        }
+      }
+      // 期間短縮型は何もしない（balanceが減るのでループ自然終了）
+    }
+  }
+  return schedule;
+}
+
+// ========== 基本シミュレーション ==========
+let basicSchedule = null;
+let basicChart = null;
+let basicView = 'year';
+
+function runBasic() {
+  const principal = +document.getElementById('b-principal').value;
+  const rate = +document.getElementById('b-rate').value;
+  const years = +document.getElementById('b-years').value;
+  const method = document.getElementById('b-method').value;
+  const bonus = +document.getElementById('b-bonus').value || 0;
+  const months = years * 12;
+
+  basicSchedule = buildSchedule(principal, rate, months, method);
+
+  const totalPayment = basicSchedule.reduce((s,r) => s + r.payment, 0);
+  const totalInterest = basicSchedule.reduce((s,r) => s + r.interest, 0);
+  const firstPayment = basicSchedule[0].payment;
+  const lastPayment = basicSchedule[basicSchedule.length-1].payment;
+  const bonusAnnual = bonus * 2;
+
+  document.getElementById('basic-summary').innerHTML = `
+    <div class="summary-card"><div class="label">毎月の返済額（初回）</div><div class="value">${fmt(firstPayment)} 円</div>${method==='equal_principal'?`<div class="sub">最終回：${fmt(lastPayment)}円</div>`:''}</div>
+    <div class="summary-card"><div class="label">総返済額</div><div class="value">${fmt(totalPayment)} 円</div><div class="sub">約 ${fmtMan(totalPayment)}</div></div>
+    <div class="summary-card"><div class="label">利息合計</div><div class="value" style="color:#dc2626">${fmt(totalInterest)} 円</div><div class="sub">約 ${fmtMan(totalInterest)}</div></div>
+    <div class="summary-card"><div class="label">利息率（対借入額）</div><div class="value">${(totalInterest/principal*100).toFixed(1)}%</div></div>
+    ${bonus>0?`<div class="summary-card"><div class="label">ボーナス返済（年2回想定）</div><div class="value">${fmt(bonus)} 円/回</div><div class="sub">年 ${fmt(bonusAnnual)} 円</div></div>`:''}
+  `;
+
+  // チャート
+  const yearData = aggregateByYear(basicSchedule);
+  if (basicChart) basicChart.destroy();
+  basicChart = new Chart(document.getElementById('basic-chart'), {
+    type: 'bar',
+    data: {
+      labels: yearData.map(d => d.year + '年目'),
+      datasets: [
+        {label:'元金返済', data: yearData.map(d => d.principal), backgroundColor: '#4299e1', stack:'a'},
+        {label:'利息', data: yearData.map(d => d.interest), backgroundColor: '#fb923c', stack:'a'},
+        {label:'残高', type:'line', data: yearData.map(d => d.balance), borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', yAxisID:'y1', tension:0.3}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{title:{display:true, text:'年ごとの返済内訳と残高推移'}},
+      scales:{
+        y:{stacked:true, title:{display:true,text:'年間返済額(円)'}, ticks:{callback:v=>fmtMan(v)}},
+        y1:{position:'right', title:{display:true,text:'残高(円)'}, grid:{drawOnChartArea:false}, ticks:{callback:v=>fmtMan(v)}}
+      }
+    }
+  });
+
+  renderBasicTable();
+  document.getElementById('basic-results').style.display = 'block';
+}
+
+function aggregateByYear(schedule) {
+  const yearly = [];
+  for (let y = 1; y <= Math.ceil(schedule.length/12); y++) {
+    const yearMonths = schedule.slice((y-1)*12, y*12);
+    yearly.push({
+      year: y,
+      principal: yearMonths.reduce((s,r)=>s+r.principal, 0),
+      interest: yearMonths.reduce((s,r)=>s+r.interest, 0),
+      payment: yearMonths.reduce((s,r)=>s+r.payment, 0),
+      balance: yearMonths[yearMonths.length-1].balance
+    });
+  }
+  return yearly;
+}
+
+function renderBasicTable() {
+  if (!basicSchedule) return;
+  const t = document.getElementById('basic-table');
+  if (basicView === 'year') {
+    const yd = aggregateByYear(basicSchedule);
+    t.innerHTML = `
+      <thead><tr><th>年</th><th>年間返済額</th><th>元金</th><th>利息</th><th>残高</th></tr></thead>
+      <tbody>${yd.map(d=>`<tr><td>${d.year}年目</td><td>${fmt(d.payment)}</td><td>${fmt(d.principal)}</td><td>${fmt(d.interest)}</td><td>${fmt(d.balance)}</td></tr>`).join('')}</tbody>
+    `;
+  } else {
+    t.innerHTML = `
+      <thead><tr><th>回</th><th>返済額</th><th>元金</th><th>利息</th><th>残高</th></tr></thead>
+      <tbody>${basicSchedule.map(d=>`<tr ${d.month%12===1?'class="year-row"':''}><td>${d.month}</td><td>${fmt(d.payment)}</td><td>${fmt(d.principal)}</td><td>${fmt(d.interest)}</td><td>${fmt(d.balance)}</td></tr>`).join('')}</tbody>
+    `;
+  }
+}
+
+function toggleView(v) { basicView = v; renderBasicTable(); }
+
+// ========== 返済方式の比較 ==========
+let compareChart = null;
+function runCompare() {
+  const principal = +document.getElementById('c-principal').value;
+  const rate = +document.getElementById('c-rate').value;
+  const years = +document.getElementById('c-years').value;
+  const months = years * 12;
+
+  const epay = buildSchedule(principal, rate, months, 'equal_payment');
+  const eprin = buildSchedule(principal, rate, months, 'equal_principal');
+
+  const epayTotal = epay.reduce((s,r)=>s+r.payment,0);
+  const epayInterest = epay.reduce((s,r)=>s+r.interest,0);
+  const eprinTotal = eprin.reduce((s,r)=>s+r.payment,0);
+  const eprinInterest = eprin.reduce((s,r)=>s+r.interest,0);
+
+  const epayWin = epayTotal < eprinTotal;
+  const cards = document.getElementById('compare-cards');
+  cards.innerHTML = `
+    <div class="compare-card ${!epayWin?'winner':''}">
+      <h3>元利均等返済</h3>
+      <div class="compare-row"><span class="lbl">毎月の返済額</span><span class="val">${fmt(epay[0].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">初回返済額</span><span class="val">${fmt(epay[0].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">最終回返済額</span><span class="val">${fmt(epay[epay.length-1].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">総返済額</span><span class="val">${fmt(epayTotal)} 円</span></div>
+      <div class="compare-row"><span class="lbl">利息合計</span><span class="val" style="color:#dc2626">${fmt(epayInterest)} 円</span></div>
+    </div>
+    <div class="compare-card ${epayWin?'winner':''}">
+      <h3>元金均等返済</h3>
+      <div class="compare-row"><span class="lbl">初回返済額</span><span class="val">${fmt(eprin[0].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">最終回返済額</span><span class="val">${fmt(eprin[eprin.length-1].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">毎月減少額</span><span class="val">${fmt(eprin[0].payment - eprin[1].payment)} 円</span></div>
+      <div class="compare-row"><span class="lbl">総返済額</span><span class="val">${fmt(eprinTotal)} 円</span></div>
+      <div class="compare-row"><span class="lbl">利息合計</span><span class="val" style="color:#dc2626">${fmt(eprinInterest)} 円</span></div>
+    </div>
+  `;
+
+  const diff = epayTotal - eprinTotal;
+  document.getElementById('compare-info').innerHTML = `
+    <strong>比較結果：</strong>
+    元金均等返済の方が総額で <strong>${fmt(Math.abs(diff))}円</strong>（約${fmtMan(Math.abs(diff))}）お得ですが、初回の返済額は元利均等より<strong>${fmt(eprin[0].payment - epay[0].payment)}円</strong>多くなります。
+    収入に余裕があり初期の負担を許容できる場合は元金均等が有利、毎月の支払いを安定させたい場合は元利均等が向いています。
+  `;
+
+  if (compareChart) compareChart.destroy();
+  const labels = [];
+  const epayData = [];
+  const eprinData = [];
+  for (let y = 1; y <= years; y++) {
+    labels.push(y + '年目');
+    epayData.push(epay[(y-1)*12].payment);
+    eprinData.push(eprin[(y-1)*12].payment);
+  }
+  compareChart = new Chart(document.getElementById('compare-chart'), {
+    type:'line',
+    data:{labels, datasets:[
+      {label:'元利均等', data:epayData, borderColor:'#4299e1', backgroundColor:'rgba(66,153,225,0.1)', tension:0.2, fill:false},
+      {label:'元金均等', data:eprinData, borderColor:'#fb923c', backgroundColor:'rgba(251,146,60,0.1)', tension:0.2, fill:false}
+    ]},
+    options:{responsive:true, maintainAspectRatio:false, scales:{y:{ticks:{callback:v=>fmt(v)+'円'}}}}
+  });
+
+  document.getElementById('compare-results').style.display = 'block';
+}
+
+// ========== 繰上返済 ==========
+let prepayChart = null;
+function runPrepay() {
+  const principal = +document.getElementById('p-principal').value;
+  const rate = +document.getElementById('p-rate').value;
+  const years = +document.getElementById('p-years').value;
+  const method = document.getElementById('p-method').value;
+  const amount = +document.getElementById('p-amount').value;
+  const month = +document.getElementById('p-month').value;
+  const type = document.getElementById('p-type').value;
+  const months = years * 12;
+
+  const original = buildSchedule(principal, rate, months, method);
+  const prepaid = buildScheduleWithPrepay(principal, rate, months, method, month, amount, type);
+
+  const origTotal = original.reduce((s,r)=>s+r.payment,0);
+  const origInterest = original.reduce((s,r)=>s+r.interest,0);
+  const prepTotal = prepaid.reduce((s,r)=>s+r.payment + (r.prepay||0),0);
+  const prepInterest = prepaid.reduce((s,r)=>s+r.interest,0);
+
+  const interestSaved = origInterest - prepInterest;
+  const monthsSaved = original.length - prepaid.length;
+
+  document.getElementById('prepay-cards').innerHTML = `
+    <div class="compare-card">
+      <h3>繰上返済なし</h3>
+      <div class="compare-row"><span class="lbl">返済期間</span><span class="val">${original.length}回（${(original.length/12).toFixed(1)}年）</span></div>
+      <div class="compare-row"><span class="lbl">総返済額</span><span class="val">${fmt(origTotal)} 円</span></div>
+      <div class="compare-row"><span class="lbl">利息合計</span><span class="val" style="color:#dc2626">${fmt(origInterest)} 円</span></div>
+    </div>
+    <div class="compare-card winner">
+      <h3>繰上返済あり (${type==='period'?'期間短縮型':'返済額軽減型'})</h3>
+      <div class="compare-row"><span class="lbl">返済期間</span><span class="val">${prepaid.length}回（${(prepaid.length/12).toFixed(1)}年）</span></div>
+      <div class="compare-row"><span class="lbl">総返済額（繰上分含む）</span><span class="val">${fmt(prepTotal)} 円</span></div>
+      <div class="compare-row"><span class="lbl">利息合計</span><span class="val" style="color:#dc2626">${fmt(prepInterest)} 円</span></div>
+      ${type==='amount' && prepaid[month] ? `<div class="compare-row"><span class="lbl">繰上後の月額</span><span class="val">${fmt(prepaid[month].payment)} 円</span></div>`:''}
+    </div>
+  `;
+
+  let infoText = `<strong>節約効果：</strong> 利息を <strong style="color:#10b981">${fmt(interestSaved)}円</strong>（約${fmtMan(interestSaved)}）削減できます。`;
+  if (type === 'period' && monthsSaved > 0) {
+    infoText += ` 返済期間が <strong>${monthsSaved}ヶ月（約${(monthsSaved/12).toFixed(1)}年）</strong> 短縮されます。`;
+  } else if (type === 'amount') {
+    const before = original[month-1] ? original[month-1].payment : 0;
+    const after = prepaid[month] ? prepaid[month].payment : 0;
+    infoText += ` 月々の返済額が <strong>${fmt(before-after)}円</strong> 軽減されます。`;
+  }
+  document.getElementById('prepay-info').innerHTML = infoText;
+
+  if (prepayChart) prepayChart.destroy();
+  const maxLen = Math.max(original.length, prepaid.length);
+  const labels = [], origBal = [], prepBal = [];
+  for (let i = 0; i < maxLen; i++) {
+    if (i % 12 === 0 || i === maxLen - 1) {
+      labels.push(Math.floor(i/12) + '年');
+      origBal.push(original[i] ? original[i].balance : 0);
+      prepBal.push(prepaid[i] ? prepaid[i].balance : 0);
+    }
+  }
+  prepayChart = new Chart(document.getElementById('prepay-chart'), {
+    type:'line',
+    data:{labels, datasets:[
+      {label:'繰上返済なし', data:origBal, borderColor:'#94a3b8', backgroundColor:'rgba(148,163,184,0.1)', tension:0.2},
+      {label:'繰上返済あり', data:prepBal, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,0.1)', tension:0.2}
+    ]},
+    options:{responsive:true, maintainAspectRatio:false, scales:{y:{ticks:{callback:v=>fmtMan(v)}}}}
+  });
+
+  document.getElementById('prepay-results').style.display = 'block';
+}
+
+// ========== 金利変動シミュレーション ==========
+let segmentCount = 0;
+let variableChart = null;
+
+function addSegment(years = 10, rate = 1.0) {
+  segmentCount++;
+  const div = document.createElement('div');
+  div.className = 'rate-segment';
+  div.dataset.id = segmentCount;
+  div.innerHTML = `
+    <span class="seg-num">区間${segmentCount}</span>
+    <div class="field"><label>期間（年）</label><input type="number" class="seg-years" value="${years}" min="1" step="1"></div>
+    <div class="field"><label>年利（%）</label><input type="number" class="seg-rate" value="${rate}" min="0" step="0.01"></div>
+    <button class="btn-remove" onclick="this.parentElement.remove()">削除</button>
+  `;
+  document.getElementById('rate-segments').appendChild(div);
+}
+
+// デフォルトで2区間
+addSegment(10, 0.8);
+addSegment(25, 1.5);
+
+function runVariable() {
+  const principal = +document.getElementById('v-principal').value;
+  const totalYears = +document.getElementById('v-years').value;
+  const method = document.getElementById('v-method').value;
+  const totalMonths = totalYears * 12;
+
+  const segs = [];
+  document.querySelectorAll('.rate-segment').forEach(seg => {
+    const y = +seg.querySelector('.seg-years').value;
+    const r = +seg.querySelector('.seg-rate').value;
+    if (y > 0) segs.push({months: y * 12, rate: r});
+  });
+  // 最終区間が足りない場合は最後の金利で延長
+  const segSum = segs.reduce((s,x)=>s+x.months, 0);
+  if (segSum < totalMonths && segs.length > 0) {
+    segs[segs.length-1].months += (totalMonths - segSum);
+  }
+
+  const schedule = buildScheduleSegments(principal, segs, totalMonths, method);
+  const totalPayment = schedule.reduce((s,r)=>s+r.payment,0);
+  const totalInterest = schedule.reduce((s,r)=>s+r.interest,0);
+
+  // 単一固定金利との比較（加重平均）
+  const avgRate = segs.reduce((s,x)=>s + x.rate * Math.min(x.months, totalMonths), 0) / totalMonths;
+
+  document.getElementById('variable-summary').innerHTML = `
+    <div class="summary-card"><div class="label">初回返済額</div><div class="value">${fmt(schedule[0].payment)} 円</div></div>
+    <div class="summary-card"><div class="label">最終回返済額</div><div class="value">${fmt(schedule[schedule.length-1].payment)} 円</div></div>
+    <div class="summary-card"><div class="label">総返済額</div><div class="value">${fmt(totalPayment)} 円</div><div class="sub">約 ${fmtMan(totalPayment)}</div></div>
+    <div class="summary-card"><div class="label">利息合計</div><div class="value" style="color:#dc2626">${fmt(totalInterest)} 円</div></div>
+    <div class="summary-card"><div class="label">加重平均金利</div><div class="value">${avgRate.toFixed(2)}%</div></div>
+  `;
+
+  if (variableChart) variableChart.destroy();
+  const labels = schedule.filter((_,i)=>i%6===0).map(r=>(r.month/12).toFixed(1) + '年');
+  const payments = schedule.filter((_,i)=>i%6===0).map(r=>r.payment);
+  const rates = schedule.filter((_,i)=>i%6===0).map(r=>r.rate);
+  variableChart = new Chart(document.getElementById('variable-chart'), {
+    data:{labels, datasets:[
+      {type:'line', label:'毎月の返済額', data:payments, borderColor:'#4299e1', backgroundColor:'rgba(66,153,225,0.1)', tension:0.1, yAxisID:'y'},
+      {type:'line', label:'適用金利(%)', data:rates, borderColor:'#dc2626', backgroundColor:'rgba(220,38,38,0.1)', tension:0, yAxisID:'y1', stepped:true}
+    ]},
+    options:{responsive:true, maintainAspectRatio:false, scales:{
+      y:{title:{display:true, text:'返済額(円)'}, ticks:{callback:v=>fmt(v)}},
+      y1:{position:'right', title:{display:true, text:'金利(%)'}, grid:{drawOnChartArea:false}}
+    }}
+  });
+
+  // 年単位の表
+  const yd = [];
+  for (let y = 1; y <= Math.ceil(schedule.length/12); y++) {
+    const ym = schedule.slice((y-1)*12, y*12);
+    if (ym.length === 0) continue;
+    yd.push({
+      year:y,
+      rate:ym[0].rate,
+      payment: ym.reduce((s,r)=>s+r.payment,0),
+      principal: ym.reduce((s,r)=>s+r.principal,0),
+      interest: ym.reduce((s,r)=>s+r.interest,0),
+      balance: ym[ym.length-1].balance
+    });
+  }
+  document.getElementById('variable-table').innerHTML = `
+    <thead><tr><th>年</th><th>適用金利</th><th>年間返済額</th><th>元金</th><th>利息</th><th>残高</th></tr></thead>
+    <tbody>${yd.map(d=>`<tr><td>${d.year}年目</td><td>${d.rate.toFixed(2)}%</td><td>${fmt(d.payment)}</td><td>${fmt(d.principal)}</td><td>${fmt(d.interest)}</td><td>${fmt(d.balance)}</td></tr>`).join('')}</tbody>
+  `;
+
+  document.getElementById('variable-results').style.display = 'block';
+}
+
+// 初期表示
+runBasic();
+</script>
+</body>
+</html>
